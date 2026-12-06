@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Weighted sum of up to 8 captured game frames.
+// Drawn with additive blending into a 16-bit float target, so longer lists
+// are handled in several passes. Weights across all passes sum to 1.
+
+uniform float4x4 ViewProj;
+
+uniform texture2d tex0;
+uniform texture2d tex1;
+uniform texture2d tex2;
+uniform texture2d tex3;
+uniform texture2d tex4;
+uniform texture2d tex5;
+uniform texture2d tex6;
+uniform texture2d tex7;
+
+uniform float4 weights_lo;
+uniform float4 weights_hi;
+uniform int num_frames;
+
+sampler_state pointSampler {
+	Filter   = Point;
+	AddressU = Clamp;
+	AddressV = Clamp;
+};
+
+struct VertInOut {
+	float4 pos : POSITION;
+	float2 uv  : TEXCOORD0;
+};
+
+VertInOut VSDefault(VertInOut vert_in)
+{
+	VertInOut vert_out;
+	vert_out.pos = mul(float4(vert_in.pos.xyz, 1.0), ViewProj);
+	vert_out.uv  = vert_in.uv;
+	return vert_out;
+}
+
+float4 PSBlend(VertInOut vert_in) : TARGET
+{
+	float2 uv = vert_in.uv;
+	float3 c = tex0.Sample(pointSampler, uv).rgb * weights_lo.x;
+	if (num_frames > 1) c += tex1.Sample(pointSampler, uv).rgb * weights_lo.y;
+	if (num_frames > 2) c += tex2.Sample(pointSampler, uv).rgb * weights_lo.z;
+	if (num_frames > 3) c += tex3.Sample(pointSampler, uv).rgb * weights_lo.w;
+	if (num_frames > 4) c += tex4.Sample(pointSampler, uv).rgb * weights_hi.x;
+	if (num_frames > 5) c += tex5.Sample(pointSampler, uv).rgb * weights_hi.y;
+	if (num_frames > 6) c += tex6.Sample(pointSampler, uv).rgb * weights_hi.z;
+	if (num_frames > 7) c += tex7.Sample(pointSampler, uv).rgb * weights_hi.w;
+
+	// Game frames are opaque: alpha accumulates to exactly 1 across all passes.
+	float a = dot(weights_lo, float4(1.0, 1.0, 1.0, 1.0)) + dot(weights_hi, float4(1.0, 1.0, 1.0, 1.0));
+	return float4(c, a);
+}
+
+technique Draw
+{
+	pass
+	{
+		vertex_shader = VSDefault(vert_in);
+		pixel_shader  = PSBlend(vert_in);
+	}
+}
