@@ -1,0 +1,9 @@
+# build output
+build/
+release/
+
+# downloaded by build.ps1 (OBS source zip, extracted libobs headers, generated obs.lib)
+deps/
+
+# written by the tests
+test-output.bmp
